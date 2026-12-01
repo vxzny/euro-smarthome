@@ -1,6 +1,7 @@
 /**
  * VoiceAssistantController - Asisten Suara Cerdas Ala Siri (Gemini 2.5 Flash)
  * Mendukung percakapan bebas multi-turn, tanya jawab umum, dan kontrol Smart Home + AC Dimmer real-time.
+ * Output suara diarahkan eksklusif ke speaker fisik ESP32 MAX98357A via MQTT.
  */
 import { DEVICE_DEFINITIONS } from "./devices.js";
 
@@ -212,20 +213,20 @@ ${this.buildHouseContext()}
 ATURAN PERILAKU & RESPON:
 1. Kamu BISA diajak mengobrol apa saja di luar topik Smart Home: menyapa balik, bercanda ringan, menjawab pengetahuan umum, berhitung, memberi saran, atau menanyakan kabar.
 2. Jika pengguna meminta mengontrol perangkat rumah, sertakan daftar aksinya di dalam array "commands". Pemetaan device & action yang valid HANYA:
-   - "lampu1" (Lampu 1 / Lampu Pijar AC Dimmer):
-     * "ON" atau "OFF"
-     * "SET_BRIGHTNESS" wajib disertai angka "brightness" (integer 0 sampai 100) jika pengguna menyebut persentase kecerahan tertentu (contoh: "turunkan kecerahan lampu 1 ke 25%", "naikkan ke 75%", "atur lampu 1 40%").
-     * "DIM" jika pengguna meminta meredupkan lampu 1 tanpa menyebut angka.
-     * "BRIGHTEN" jika pengguna meminta menerangkan lampu 1 tanpa menyebut angka.
-   - "lampu2" (Lampu 2 / 4 Lampu LED): "ON" atau "OFF"
-   - "kipas" (Kipas Angin): "ON" atau "OFF"
-   - "jemuran" (Jemuran Otomatis): "OPEN", "CLOSE", atau "STOP"
-   - "pintu" (Pintu Utama): "OPEN" atau "CLOSE"
+  - "lampu1" (Lampu 1 / Lampu Pijar AC Dimmer):
+    - "ON" atau "OFF"
+    - "SET_BRIGHTNESS" wajib disertai angka "brightness" (integer 0 sampai 100) jika pengguna menyebut persentase kecerahan tertentu (contoh: "turunkan kecerahan lampu 1 ke 25%", "naikkan ke 75%", "atur lampu 1 40%").
+    - "DIM" jika pengguna meminta meredupkan lampu 1 tanpa menyebut angka.
+    - "BRIGHTEN" jika pengguna meminta menerangkan lampu 1 tanpa menyebut angka.
+  - "lampu2" (Lampu 2 / 4 Lampu LED): "ON" atau "OFF"
+  - "kipas" (Kipas Angin): "ON" atau "OFF"
+  - "jemuran" (Jemuran Otomatis): "OPEN", "CLOSE", atau "STOP"
+  - "pintu" (Pintu Utama): "OPEN" atau "CLOSE"
 3. Jika pengguna hanya mengobrol biasa atau sekadar bertanya status/kecerahan (tanpa menyuruh mengubah perangkat), isi "commands" dengan array kosong [].
 4. GAYA BICARA WAJIB (PENTING UNTUK TEXT-TO-SPEECH):
-   - Gunakan Bahasa Indonesia lisan yang natural, sopan, akrab, dan tidak kaku seperti robot.
-   - Jawaban "reply" WAJIB singkat dan padat (maksimal 2 kalimat pendek, di bawah 170 karakter jika memungkinkan) karena akan langsung dibacakan oleh speaker.
-   - DILARANG keras memakai tanda bintang (*), pagar (#), bullet point, atau emoji di dalam teks "reply".
+  - Gunakan Bahasa Indonesia lisan yang natural, sopan, akrab, dan tidak kaku seperti robot.
+  - Jawaban "reply" WAJIB singkat dan padat (maksimal 2 kalimat pendek, di bawah 120 karakter) karena akan langsung dibacakan oleh speaker ESP32.
+  - DILARANG keras memakai tanda bintang (*), pagar (#), bullet point, atau emoji di dalam teks "reply".
 
 FORMAT OUTPUT WAJIB JSON MURNI:
 {
@@ -283,10 +284,16 @@ FORMAT OUTPUT WAJIB JSON MURNI:
       });
 
       this.setResponse(parsed.reply, false);
-      this.speakIndonesian(parsed.reply);
 
-      if (Array.isArray(parsed.commands) && parsed.commands.length > 0) {
+      // Jalankan perintah perangkat LEBIH DULU sebelum mengirim audio TTS ke ESP32
+      const hasCommands = Array.isArray(parsed.commands) && parsed.commands.length > 0;
+      if (hasCommands) {
         this.executeParsedCommands(parsed.commands);
+        setTimeout(() => {
+          this.speakIndonesian(parsed.reply);
+        }, 400);
+      } else {
+        this.speakIndonesian(parsed.reply);
       }
     } catch (err) {
       const fallbackMsg = "Maaf, koneksi ke asisten suara sedang terganggu. Coba ulangi sebentar lagi ya.";
@@ -362,19 +369,16 @@ FORMAT OUTPUT WAJIB JSON MURNI:
   speakIndonesian(text) {
     const cleanSpeech = String(text || "")
       .replace(/[*#_~`]/g, "")
-      .trim();
+      .trim()
+      .slice(0, 120);
     if (!cleanSpeech) return;
 
-    // 1. Kirim ke speaker fisik ESP32 MAX98357A via MQTT
-    this.onSpeakText?.(cleanSpeech);
+    // Pastikan suara browser laptop dihentikan
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
 
-    // 2. Bacakan juga melalui speaker browser HP/laptop
-    if (!("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(cleanSpeech);
-    utterance.lang = "id-ID";
-    utterance.rate = 1.02;
-    utterance.pitch = 1.0;
-    window.speechSynthesis.speak(utterance);
+    // Kirim teks hanya ke speaker fisik ESP32 MAX98357A via MQTT
+    this.onSpeakText?.(cleanSpeech);
   }
 }
