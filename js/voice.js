@@ -341,9 +341,6 @@ FORMAT OUTPUT WAJIB JSON MURNI:
       }
 
       setTimeout(() => {
-        if (device === "pintu") {
-          this.onRequestDoorConfirm?.(action);
-        } else {
           this.onExecuteCommand?.(device, action, "hp-voice", meta);
         }
       }, idx * 250);
