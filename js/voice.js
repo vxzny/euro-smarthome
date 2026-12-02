@@ -166,7 +166,7 @@ export class VoiceAssistantController {
   }
 
   /**
-   * Mengumpulkan kondisi terkini rumah (status 5 perangkat + kecerahan Lampu 1 + telemetri sensor)
+   * Mengumpulkan kondisi terkini rumah (status 6 perangkat + kecerahan Lampu 1 + telemetri sensor)
    */
   buildHouseContext() {
     const rawDevices = this.deviceStore?.getAll?.() || {};
@@ -220,7 +220,8 @@ ATURAN PERILAKU & RESPON:
   - "lampu2" (Lampu 2 / 4 Lampu LED): "ON" atau "OFF"
   - "kipas" (Kipas Angin): "ON" atau "OFF"
   - "jemuran" (Jemuran Otomatis): "OPEN", "CLOSE", atau "STOP"
-  - "pintu" (Pintu Utama): "OPEN" atau "CLOSE"
+  - "pintu" (Pintu Utama Lantai 1): "OPEN" atau "CLOSE"
+  - "pintu2" (Pintu Lantai 2): "OPEN" atau "CLOSE"
 3. Jika pengguna hanya mengobrol biasa atau sekadar bertanya status/kecerahan (tanpa menyuruh mengubah perangkat), isi "commands" dengan array kosong [].
 4. GAYA BICARA WAJIB (PENTING UNTUK TEXT-TO-SPEECH):
   - Gunakan Bahasa Indonesia lisan yang natural, sopan, akrab, dan tidak kaku seperti robot.
@@ -319,7 +320,8 @@ FORMAT OUTPUT WAJIB JSON MURNI:
       lampu2: ["ON", "OFF"],
       kipas: ["ON", "OFF"],
       jemuran: ["OPEN", "CLOSE", "STOP"],
-      pintu: ["OPEN", "CLOSE"]
+      pintu: ["OPEN", "CLOSE"],
+      pintu2: ["OPEN", "CLOSE"]
     };
 
     commands.forEach((cmd, idx) => {
