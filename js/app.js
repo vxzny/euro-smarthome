@@ -129,14 +129,6 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   function dispatchDeviceCommand(device, action, source = "web", meta = {}) {
-    if (device === "pintu" && !mqttService.verifyDoorPin(meta.enteredPin)) {
-      notifier.showToast("PIN keamanan pintu salah. Perintah dibatalkan.", "error");
-      if (source === "hp-voice") {
-        voiceController?.setResponse("PIN keamanan pintu salah. Perintah dibatalkan.", true);
-      }
-      return;
-    }
-
     if (deviceStore.isBusy(device)) {
       notifier.showToast("Tunggu proses perintah sebelumnya selesai.", "warning");
       return;
@@ -189,7 +181,7 @@ document.addEventListener("DOMContentLoaded", () => {
       dispatchDeviceCommand(device, action, source, meta);
     },
     onRequestDoorConfirm: (action) => {
-      ui.openDoorModal(action);
+      dispatchDeviceCommand("pintu", action, "hp-voice");
     },
     onNotify: (msg, type) => {
       notifier.showToast(msg, type);
