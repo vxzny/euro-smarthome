@@ -55,10 +55,20 @@ export const DEVICE_DEFINITIONS = {
   },
   pintu: {
     key: "pintu",
-    name: "Pintu Utama",
+    name: "Pintu Utama (Lt. 1)",
     topicCommand: TOPICS.devices.pintu.command,
     topicState: TOPICS.devices.pintu.state,
-    requiresConfirmation: true,
+    controls: [
+      { action: "OPEN", label: "Buka Pintu", style: "btn-warning" },
+      { action: "CLOSE", label: "Tutup Pintu", style: "btn-outline" }
+    ],
+    iconSvg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16M3 21h18"/><circle cx="15" cy="12" r="1" fill="currentColor"/></svg>`
+  },
+  pintu2: {
+    key: "pintu2",
+    name: "Pintu Lantai 2",
+    topicCommand: TOPICS.devices.pintu2.command,
+    topicState: TOPICS.devices.pintu2.state,
     controls: [
       { action: "OPEN", label: "Buka Pintu", style: "btn-warning" },
       { action: "CLOSE", label: "Tutup Pintu", style: "btn-outline" }
