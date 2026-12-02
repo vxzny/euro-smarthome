@@ -3,7 +3,7 @@
  * Digunakan bersama oleh modul MQTT dan UI Dashboard
  */
 
-export const DEVICE_KEYS = ["jemuran", "kipas", "lampu1", "lampu2", "pintu"];
+export const DEVICE_KEYS = ["jemuran", "kipas", "lampu1", "lampu2", "pintu", "pintu2"];
 
 export const TOPICS = {
   devices: {
@@ -26,11 +26,16 @@ export const TOPICS = {
     pintu: {
       command: "smarthome/pintu/command",
       state: "smarthome/pintu/state"
+    },
+    pintu2: {
+      command: "smarthome/pintu2/command",
+      state: "smarthome/pintu2/state"
     }
   },
   system: {
     status: "smarthome/system/status",
-    availability: "smarthome/system/availability"
+    availability: "smarthome/system/availability",
+    tts: "smarthome/system/tts"
   },
   subscribeAll: [
     "smarthome/+/state",
@@ -44,7 +49,8 @@ export const VALID_ACTIONS = {
   kipas: ["ON", "OFF"],
   lampu1: ["ON", "OFF", "SET_BRIGHTNESS", "DIM", "BRIGHTEN"],
   lampu2: ["ON", "OFF"],
-  pintu: ["OPEN", "CLOSE", "LOCK", "UNLOCK"]
+  pintu: ["OPEN", "CLOSE", "LOCK", "UNLOCK"],
+  pintu2: ["OPEN", "CLOSE", "LOCK", "UNLOCK"]
 };
 
 export const VALID_STATES = {
@@ -52,7 +58,8 @@ export const VALID_STATES = {
   kipas: ["ON", "OFF", "UNKNOWN"],
   lampu1: ["ON", "OFF", "UNKNOWN"],
   lampu2: ["ON", "OFF", "UNKNOWN"],
-  pintu: ["OPEN", "CLOSED", "LOCKED", "UNLOCKED", "UNKNOWN"]
+  pintu: ["OPEN", "CLOSED", "LOCKED", "UNLOCKED", "UNKNOWN"],
+  pintu2: ["OPEN", "CLOSED", "LOCKED", "UNLOCKED", "UNKNOWN"]
 };
 
 /**
