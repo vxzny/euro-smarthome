@@ -329,7 +329,7 @@ export class DashboardUI {
       const sensor = d.rain ? `Hujan: ${d.rain}` : "Aktuator Siap";
       return `Motor: ${motor} • ${sensor}`;
     }
-    if (dev.key === "pintu") {
+    if (dev.key === "pintu" || dev.key === "pintu2") {
       const angleInfo = typeof d.angle === "number" ? ` (${d.angle}°)` : "";
       const posisi =
         dev.state === "OPEN"
