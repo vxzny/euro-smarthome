@@ -6,7 +6,6 @@ export class DashboardUI {
     this.onDeviceAction = onDeviceAction;
     this.onSaveMqttConfig = onSaveMqttConfig;
     this.onDisconnectMqtt = onDisconnectMqtt;
-    this.pendingDoorCommand = null;
     this.chart = null;
 
     this.devicesGrid = document.getElementById("devices-grid");
@@ -281,16 +280,12 @@ export class DashboardUI {
       })
       .join("");
 
-    // Bind tombol ON / OFF / OPEN / CLOSE / STOP
+    // Bind tombol ON / OFF / OPEN / CLOSE / STOP (langsung eksekusi tanpa modal PIN pintu)
     this.devicesGrid.querySelectorAll("button[data-device]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const device = btn.dataset.device;
         const action = btn.dataset.action;
-        if (device === "pintu") {
-          this.openDoorModal(action);
-        } else {
-          this.onDeviceAction?.(device, action);
-        }
+        this.onDeviceAction?.(device, action);
       });
     });
 
@@ -347,17 +342,6 @@ export class DashboardUI {
     return `Relay CH1 • ${dev.online ? "Terhubung (QoS 1)" : "Menunggu ESP32"}`;
   }
 
-  openDoorModal(action) {
-    this.pendingDoorCommand = { device: "pintu", action };
-    const desc = document.getElementById("door-modal-desc");
-    const pinInput = document.getElementById("door-pin-input");
-    if (desc) {
-      desc.textContent = `Konfirmasi pengiriman perintah "${action}" ke Servo Pintu Utama? Tindakan ini akan dicatat di log keamanan.`;
-    }
-    if (pinInput) pinInput.value = "";
-    document.getElementById("door-confirm-modal")?.classList.remove("hidden");
-  }
-
   openSettingsModal(savedConfig) {
     if (savedConfig) {
       document.getElementById("cfg-host").value = savedConfig.host || "";
@@ -365,7 +349,8 @@ export class DashboardUI {
       document.getElementById("cfg-path").value = savedConfig.path || "/mqtt";
       document.getElementById("cfg-username").value = savedConfig.username || "web_dashboard";
       document.getElementById("cfg-password").value = savedConfig.password || "";
-      document.getElementById("cfg-door-pin").value = savedConfig.doorPin || "";
+      const doorPinEl = document.getElementById("cfg-door-pin");
+      if (doorPinEl) doorPinEl.value = savedConfig.doorPin || "";
     }
     document.getElementById("mqtt-settings-modal")?.classList.remove("hidden");
   }
@@ -379,15 +364,6 @@ export class DashboardUI {
       el.addEventListener("click", () => this.closeModal(el.dataset.closeModal));
     });
 
-    document.getElementById("btn-confirm-door")?.addEventListener("click", () => {
-      if (!this.pendingDoorCommand) return;
-      const enteredPin = document.getElementById("door-pin-input")?.value.trim() || "";
-      const { device, action } = this.pendingDoorCommand;
-      this.pendingDoorCommand = null;
-      this.closeModal("door-confirm-modal");
-      this.onDeviceAction?.(device, action, { enteredPin });
-    });
-
     document.getElementById("mqtt-settings-form")?.addEventListener("submit", (e) => {
       e.preventDefault();
       const config = {
@@ -396,7 +372,7 @@ export class DashboardUI {
         path: document.getElementById("cfg-path").value.trim() || "/mqtt",
         username: document.getElementById("cfg-username").value.trim(),
         password: document.getElementById("cfg-password").value,
-        doorPin: document.getElementById("cfg-door-pin").value.trim()
+        doorPin: document.getElementById("cfg-door-pin")?.value.trim() || ""
       };
       this.closeModal("mqtt-settings-modal");
       this.onSaveMqttConfig?.(config);
