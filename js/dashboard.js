@@ -7,6 +7,13 @@ export class DashboardUI {
     this.onSaveMqttConfig = onSaveMqttConfig;
     this.onDisconnectMqtt = onDisconnectMqtt;
     this.chart = null;
+    this.espOnline = false;
+    this.lastEnv = {
+      temp: null,
+      hum: null,
+      rain: null,
+      updatedAt: null
+    };
 
     this.devicesGrid = document.getElementById("devices-grid");
     this.initClock();
@@ -102,6 +109,150 @@ export class DashboardUI {
     this.chart.update("none");
   }
 
+  parseNumericValue(value) {
+    if (value === null || value === undefined || value === "" || typeof value === "boolean") {
+      return null;
+    }
+    const num = Number(value);
+    return Number.isFinite(num) ? num : null;
+  }
+
+  formatRainLabel(value) {
+    if (value === null || value === undefined || value === "") return null;
+    if (typeof value === "boolean") return value ? "Hujan" : "Kering";
+
+    const normalized = String(value).trim().toLowerCase();
+    if (["rain", "raining", "hujan", "wet", "basah", "1", "true"].includes(normalized)) {
+      return "Hujan";
+    }
+    if (["dry", "kering", "clear", "cerah", "no_rain", "tidak hujan", "0", "false"].includes(normalized)) {
+      return "Kering";
+    }
+    return String(value).trim();
+  }
+
+  updateEnvironmentTelemetry(data, isOnline = this.espOnline) {
+    if (typeof isOnline === "boolean") {
+      this.espOnline = isOnline;
+    }
+
+    const tempEl = document.getElementById("telemetry-temp");
+    const humEl = document.getElementById("telemetry-hum");
+    const rainEl = document.getElementById("telemetry-rain");
+    const badgeEl = document.getElementById("telemetry-temp-badge");
+    const hintEl = document.getElementById("telemetry-temp-hint");
+    const updatedEl = document.getElementById("telemetry-env-updated");
+
+    let hasNewSensorData = false;
+
+    if (data && typeof data === "object") {
+      const detail = data.detail && typeof data.detail === "object" ? data.detail : {};
+
+      const rawTemp =
+        data.temperature ??
+        data.temp ??
+        data.suhu ??
+        detail.temperature ??
+        detail.temp ??
+        detail.suhu;
+      const parsedTemp = this.parseNumericValue(rawTemp);
+      if (parsedTemp !== null) {
+        this.lastEnv.temp = parsedTemp;
+        hasNewSensorData = true;
+      }
+
+      const rawHum =
+        data.humidity ??
+        data.hum ??
+        data.kelembapan ??
+        detail.humidity ??
+        detail.hum ??
+        detail.kelembapan;
+      const parsedHum = this.parseNumericValue(rawHum);
+      if (parsedHum !== null) {
+        this.lastEnv.hum = Math.max(0, Math.min(100, parsedHum));
+        hasNewSensorData = true;
+      }
+
+      const rawRain = data.rain ?? data.hujan ?? data.weather ?? detail.rain ?? detail.hujan;
+      const parsedRain = this.formatRainLabel(rawRain);
+      if (parsedRain !== null) {
+        this.lastEnv.rain = parsedRain;
+        hasNewSensorData = true;
+      }
+
+      if (hasNewSensorData) {
+        this.lastEnv.updatedAt = new Date();
+      }
+    }
+
+    if (tempEl) {
+      tempEl.textContent =
+        this.lastEnv.temp !== null ? `${this.lastEnv.temp.toFixed(1)} °C` : "--.- °C";
+      if (this.lastEnv.temp === null) {
+        tempEl.style.color = "#f8fafc";
+      } else if (this.lastEnv.temp >= 30) {
+        tempEl.style.color = "#f87171";
+      } else if (this.lastEnv.temp <= 28) {
+        tempEl.style.color = "#34d399";
+      } else {
+        tempEl.style.color = "#fbbf24";
+      }
+    }
+
+    if (humEl && this.lastEnv.hum !== null) {
+      humEl.textContent = `${Math.round(this.lastEnv.hum)}%`;
+    }
+
+    if (rainEl && this.lastEnv.rain !== null) {
+      rainEl.textContent = this.lastEnv.rain;
+      rainEl.style.color = this.lastEnv.rain === "Hujan" ? "#38bdf8" : "#34d399";
+    }
+
+    if (updatedEl && this.lastEnv.updatedAt) {
+      updatedEl.textContent = this.lastEnv.updatedAt.toLocaleTimeString("id-ID", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+    }
+
+    if (badgeEl && hintEl) {
+      badgeEl.style.background = "";
+      badgeEl.style.color = "";
+
+      if (!this.espOnline && this.lastEnv.temp === null) {
+        badgeEl.className = "badge-pill badge-offline";
+        badgeEl.textContent = "ESP32 OFFLINE";
+        hintEl.textContent = "Menunggu koneksi dan pembacaan sensor suhu dari ESP32...";
+      } else if (!this.espOnline && this.lastEnv.temp !== null) {
+        badgeEl.className = "badge-pill badge-offline";
+        badgeEl.textContent = "DATA TERAKHIR";
+        hintEl.textContent = "ESP32 sedang offline • menampilkan pembacaan terakhir";
+      } else if (this.lastEnv.temp === null) {
+        badgeEl.className = "badge-pill";
+        badgeEl.textContent = "MENUNGGU DATA";
+        hintEl.textContent = "ESP32 online • menunggu nilai suhu dari sensor...";
+      } else if (this.lastEnv.temp >= 30) {
+        badgeEl.className = "badge-pill";
+        badgeEl.style.background = "rgba(239, 68, 68, 0.2)";
+        badgeEl.style.color = "#fca5a5";
+        badgeEl.textContent = "SUHU PANAS";
+        hintEl.textContent = "Suhu ruangan ≥ 30°C (kategori panas)";
+      } else if (this.lastEnv.temp <= 28) {
+        badgeEl.className = "badge-pill badge-online";
+        badgeEl.textContent = "NORMAL";
+        hintEl.textContent = "Suhu ruangan ≤ 28°C (kategori sejuk/normal)";
+      } else {
+        badgeEl.className = "badge-pill";
+        badgeEl.style.background = "rgba(245, 158, 11, 0.2)";
+        badgeEl.style.color = "#fcd34d";
+        badgeEl.textContent = "HANGAT";
+        hintEl.textContent = "Suhu ruangan di antara 28–30°C";
+      }
+    }
+  }
+
   updateMqttStatus(status, brokerHost = "") {
     const pill = document.getElementById("mqtt-status-pill");
     const text = document.getElementById("mqtt-status-text");
@@ -129,18 +280,27 @@ export class DashboardUI {
       badge.className = `badge-pill ${isOnline ? "badge-online" : "badge-offline"}`;
       badge.textContent = isOnline ? "ESP32 ONLINE" : "ESP32 OFFLINE";
     }
+    this.updateEnvironmentTelemetry(data, isOnline);
     if (!data) return;
 
-    if (data.device) document.getElementById("info-esp-id").textContent = data.device;
-    if (data.ip) document.getElementById("info-esp-ip").textContent = data.ip;
+    if (data.device) {
+      const espIdEl = document.getElementById("info-esp-id");
+      if (espIdEl) espIdEl.textContent = data.device;
+    }
+    if (data.ip) {
+      const espIpEl = document.getElementById("info-esp-ip");
+      if (espIpEl) espIpEl.textContent = data.ip;
+    }
     if (typeof data.rssi === "number") {
-      document.getElementById("info-esp-rssi").textContent = `${data.rssi} dBm`;
+      const espRssiEl = document.getElementById("info-esp-rssi");
+      if (espRssiEl) espRssiEl.textContent = `${data.rssi} dBm`;
       this.pushTelemetryPoint(data.rssi);
     }
     if (typeof data.uptimeSec === "number") {
       const mins = Math.floor(data.uptimeSec / 60);
       const heapKb = data.freeHeap ? `${Math.round(data.freeHeap / 1024)} KB` : "-";
-      document.getElementById("info-esp-uptime").textContent = `${mins} mnt • Heap ${heapKb}`;
+      const espUptimeEl = document.getElementById("info-esp-uptime");
+      if (espUptimeEl) espUptimeEl.textContent = `${mins} mnt • Heap ${heapKb}`;
     }
   }
 
