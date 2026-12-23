@@ -142,6 +142,36 @@
       </article>
     </section>
 
+    <!-- TELEMETRI SUHU & LINGKUNGAN SAAT INI -->
+    <section id="telemetry-env-card" class="panel-card" aria-label="Suhu dan Kondisi Lingkungan" style="margin-bottom: 1.5rem;">
+      <div class="panel-header">
+        <h3>Suhu &amp; Kondisi Lingkungan Saat Ini</h3>
+        <span id="telemetry-temp-badge" class="badge-pill badge-offline">MENUNGGU DATA</span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; align-items: center;">
+        <div style="display: flex; flex-direction: column; gap: 0.25rem;">
+          <span style="font-size: 0.8rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.04em;">Suhu Sekarang</span>
+          <strong id="telemetry-temp" style="font-size: 2.25rem; font-weight: 700; line-height: 1.1; font-family: 'JetBrains Mono', monospace; color: #f8fafc;">--.- °C</strong>
+          <span id="telemetry-temp-hint" style="font-size: 0.8rem; color: #94a3b8;">Menunggu pembacaan sensor suhu dari ESP32...</span>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 0.25rem; padding: 0.85rem 1rem; border-radius: 12px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.16);">
+          <span style="font-size: 0.78rem; color: #94a3b8;">Kelembapan Udara</span>
+          <strong id="telemetry-hum" style="font-size: 1.35rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: #38bdf8;">--%</strong>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 0.25rem; padding: 0.85rem 1rem; border-radius: 12px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.16);">
+          <span style="font-size: 0.78rem; color: #94a3b8;">Sensor Hujan / Cuaca</span>
+          <strong id="telemetry-rain" style="font-size: 1.35rem; font-weight: 700; color: #e2e8f0;">Menunggu...</strong>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 0.25rem; padding: 0.85rem 1rem; border-radius: 12px; background: rgba(148, 163, 184, 0.08); border: 1px solid rgba(148, 163, 184, 0.16);">
+          <span style="font-size: 0.78rem; color: #94a3b8;">Update Terakhir Sensor</span>
+          <strong id="telemetry-env-updated" style="font-size: 1.05rem; font-weight: 600; font-family: 'JetBrains Mono', monospace; color: #cbd5e1;">Belum ada data</strong>
+        </div>
+      </div>
+    </section>
+
     <!-- DEVICE CONTROL & MONITORING CARDS -->
     <section class="section-block">
       <div class="section-header">
