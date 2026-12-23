@@ -165,6 +165,14 @@ export class VoiceAssistantController {
     }
   }
 
+  readSensorText(id, fallback) {
+    const raw = document.getElementById(id)?.textContent?.trim() || "";
+    if (!raw || raw.includes("--") || /menunggu|belum ada/i.test(raw)) {
+      return fallback;
+    }
+    return raw;
+  }
+
   /**
    * Mengumpulkan kondisi terkini rumah (status 6 perangkat + kecerahan Lampu 1 + telemetri sensor)
    */
@@ -182,9 +190,9 @@ export class VoiceAssistantController {
     });
 
     const espOnline = this.deviceStore?.espAvailable ? "ONLINE" : "OFFLINE";
-    const tempText = document.getElementById("telemetry-temp")?.textContent?.trim() || "tidak terbaca";
-    const humText = document.getElementById("telemetry-hum")?.textContent?.trim() || "tidak terbaca";
-    const rainText = document.getElementById("telemetry-rain")?.textContent?.trim() || "kering/tidak terbaca";
+    const tempText = this.readSensorText("telemetry-temp", "tidak terbaca");
+    const humText = this.readSensorText("telemetry-hum", "tidak terbaca");
+    const rainText = this.readSensorText("telemetry-rain", "kering/tidak terbaca");
 
     return [
       `Status Koneksi ESP32: ${espOnline}`,
