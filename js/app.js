@@ -76,6 +76,14 @@ document.addEventListener("DOMContentLoaded", () => {
       const hasBrightness =
         stateData.device === "lampu1" && typeof result?.brightness === "number";
 
+      if (
+        stateData.detail &&
+        typeof stateData.detail === "object" &&
+        Object.keys(stateData.detail).length > 0
+      ) {
+        ui.updateEnvironmentTelemetry(stateData.detail, deviceStore.espAvailable);
+      }
+
       if (stateData.requestId) {
         notifier.updateCommandStatus(stateData.requestId, "CONFIRMED");
       }
