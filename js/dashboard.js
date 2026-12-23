@@ -12,7 +12,11 @@ export class DashboardUI {
       temp: null,
       hum: null,
       rain: null,
-      updatedAt: null
+      rainAdc: null,
+      dhtOk: null,
+      fanOnTemp: 38.0,
+      fanOffTemp: 35.0,
+      tempUpdatedAt: null
     };
 
     this.devicesGrid = document.getElementById("devices-grid");
@@ -59,11 +63,25 @@ export class DashboardUI {
           {
             label: "Sinyal Wi-Fi ESP32 (dBm)",
             data: [],
+            yAxisID: "y",
             borderColor: "#38bdf8",
             backgroundColor: "rgba(56, 189, 248, 0.14)",
             borderWidth: 2,
             tension: 0.35,
             fill: true,
+            spanGaps: true,
+            pointRadius: 3
+          },
+          {
+            label: "Suhu Ruangan (°C)",
+            data: [],
+            yAxisID: "yTemp",
+            borderColor: "#fb923c",
+            backgroundColor: "rgba(251, 146, 60, 0.12)",
+            borderWidth: 2,
+            tension: 0.35,
+            fill: false,
+            spanGaps: true,
             pointRadius: 3
           }
         ]
@@ -82,29 +100,51 @@ export class DashboardUI {
             grid: { color: "rgba(148, 163, 184, 0.08)" }
           },
           y: {
+            position: "left",
             suggestedMin: -90,
             suggestedMax: -30,
-            ticks: { color: "#64748b" },
+            ticks: { color: "#38bdf8" },
             grid: { color: "rgba(148, 163, 184, 0.08)" }
+          },
+          yTemp: {
+            position: "right",
+            suggestedMin: 20,
+            suggestedMax: 42,
+            ticks: {
+              color: "#fb923c",
+              callback: (val) => `${val}°C`
+            },
+            grid: { drawOnChartArea: false }
           }
         }
       }
     });
   }
 
-  pushTelemetryPoint(rssi) {
-    if (!this.chart || typeof rssi !== "number") return;
-    const label = new Date().toLocaleTimeString("id-ID", {
+  resolvePacketDate(rawTimestamp) {
+    if (typeof rawTimestamp === "number" && rawTimestamp > 1700000000) {
+      return new Date(rawTimestamp * 1000);
+    }
+    return new Date();
+  }
+
+  pushTelemetryPoint(rssi, temp, rawTimestamp) {
+    if (!this.chart) return;
+    const labelDate = this.resolvePacketDate(rawTimestamp);
+    const label = labelDate.toLocaleTimeString("id-ID", {
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit"
     });
-    this.chart.data.labels.push(label);
-    this.chart.data.datasets[0].data.push(rssi);
 
-    if (this.chart.data.labels.length > 15) {
+    this.chart.data.labels.push(label);
+    this.chart.data.datasets[0].data.push(typeof rssi === "number" ? rssi : null);
+    this.chart.data.datasets[1].data.push(typeof temp === "number" ? temp : null);
+
+    if (this.chart.data.labels.length > 20) {
       this.chart.data.labels.shift();
       this.chart.data.datasets[0].data.shift();
+      this.chart.data.datasets[1].data.shift();
     }
     this.chart.update("none");
   }
@@ -143,10 +183,15 @@ export class DashboardUI {
     const hintEl = document.getElementById("telemetry-temp-hint");
     const updatedEl = document.getElementById("telemetry-env-updated");
 
-    let hasNewSensorData = false;
-
     if (data && typeof data === "object") {
       const detail = data.detail && typeof data.detail === "object" ? data.detail : {};
+      const pktDate = this.resolvePacketDate(data.timestamp);
+
+      const fanOn = this.parseNumericValue(data.fanOnTemp);
+      if (fanOn !== null) this.lastEnv.fanOnTemp = fanOn;
+
+      const fanOff = this.parseNumericValue(data.fanOffTemp);
+      if (fanOff !== null) this.lastEnv.fanOffTemp = fanOff;
 
       const rawTemp =
         data.temperature ??
@@ -156,10 +201,6 @@ export class DashboardUI {
         detail.temp ??
         detail.suhu;
       const parsedTemp = this.parseNumericValue(rawTemp);
-      if (parsedTemp !== null) {
-        this.lastEnv.temp = parsedTemp;
-        hasNewSensorData = true;
-      }
 
       const rawHum =
         data.humidity ??
@@ -169,52 +210,87 @@ export class DashboardUI {
         detail.hum ??
         detail.kelembapan;
       const parsedHum = this.parseNumericValue(rawHum);
-      if (parsedHum !== null) {
-        this.lastEnv.hum = Math.max(0, Math.min(100, parsedHum));
-        hasNewSensorData = true;
+
+      if (parsedTemp !== null) {
+        this.lastEnv.temp = parsedTemp;
+        this.lastEnv.dhtOk = true;
+        this.lastEnv.tempUpdatedAt = pktDate;
       }
 
-      const rawRain = data.rain ?? data.hujan ?? data.weather ?? detail.rain ?? detail.hujan;
+      if (parsedHum !== null) {
+        this.lastEnv.hum = Math.max(0, Math.min(100, parsedHum));
+        if (this.lastEnv.tempUpdatedAt === null) {
+          this.lastEnv.tempUpdatedAt = pktDate;
+        }
+      }
+
+      if (typeof data.dhtOk === "boolean") {
+        this.lastEnv.dhtOk = data.dhtOk;
+        if (data.dhtOk === false && parsedTemp === null) {
+          this.lastEnv.temp = null;
+          this.lastEnv.hum = null;
+          this.lastEnv.tempUpdatedAt = pktDate;
+        }
+      }
+
+      const rawRain =
+        data.raining ??
+        data.rain ??
+        data.hujan ??
+        data.weather ??
+        detail.raining ??
+        detail.rain ??
+        detail.hujan;
       const parsedRain = this.formatRainLabel(rawRain);
       if (parsedRain !== null) {
         this.lastEnv.rain = parsedRain;
-        hasNewSensorData = true;
       }
 
-      if (hasNewSensorData) {
-        this.lastEnv.updatedAt = new Date();
+      const rawRainAdc = data.rainAdc ?? detail.rainAdc;
+      const parsedRainAdc = this.parseNumericValue(rawRainAdc);
+      if (parsedRainAdc !== null) {
+        this.lastEnv.rainAdc = Math.round(parsedRainAdc);
       }
     }
+
+    const onT = this.lastEnv.fanOnTemp.toFixed(1);
+    const offT = this.lastEnv.fanOffTemp.toFixed(1);
 
     if (tempEl) {
       tempEl.textContent =
         this.lastEnv.temp !== null ? `${this.lastEnv.temp.toFixed(1)} °C` : "--.- °C";
       if (this.lastEnv.temp === null) {
         tempEl.style.color = "#f8fafc";
-      } else if (this.lastEnv.temp >= 30) {
+      } else if (this.lastEnv.temp >= this.lastEnv.fanOnTemp) {
         tempEl.style.color = "#f87171";
-      } else if (this.lastEnv.temp <= 28) {
+      } else if (this.lastEnv.temp <= this.lastEnv.fanOffTemp) {
         tempEl.style.color = "#34d399";
       } else {
         tempEl.style.color = "#fbbf24";
       }
     }
 
-    if (humEl && this.lastEnv.hum !== null) {
-      humEl.textContent = `${Math.round(this.lastEnv.hum)}%`;
+    if (humEl) {
+      humEl.textContent =
+        this.lastEnv.hum !== null ? `${Math.round(this.lastEnv.hum)}%` : "--%";
     }
 
     if (rainEl && this.lastEnv.rain !== null) {
       rainEl.textContent = this.lastEnv.rain;
       rainEl.style.color = this.lastEnv.rain === "Hujan" ? "#38bdf8" : "#34d399";
+      if (this.lastEnv.rainAdc !== null) {
+        rainEl.title = `Nilai ADC GPIO 34: ${this.lastEnv.rainAdc}`;
+      }
     }
 
-    if (updatedEl && this.lastEnv.updatedAt) {
-      updatedEl.textContent = this.lastEnv.updatedAt.toLocaleTimeString("id-ID", {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit"
-      });
+    if (updatedEl) {
+      updatedEl.textContent = this.lastEnv.tempUpdatedAt
+        ? this.lastEnv.tempUpdatedAt.toLocaleTimeString("id-ID", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit"
+          })
+        : "Menunggu suhu...";
     }
 
     if (badgeEl && hintEl) {
@@ -228,27 +304,33 @@ export class DashboardUI {
       } else if (!this.espOnline && this.lastEnv.temp !== null) {
         badgeEl.className = "badge-pill badge-offline";
         badgeEl.textContent = "DATA TERAKHIR";
-        hintEl.textContent = "ESP32 sedang offline • menampilkan pembacaan terakhir";
-      } else if (this.lastEnv.temp === null) {
-        badgeEl.className = "badge-pill";
-        badgeEl.textContent = "MENUNGGU DATA";
-        hintEl.textContent = "ESP32 online • menunggu nilai suhu dari sensor...";
-      } else if (this.lastEnv.temp >= 30) {
+        hintEl.textContent = "ESP32 sedang offline • menampilkan pembacaan suhu terakhir";
+      } else if (this.lastEnv.dhtOk === false) {
         badgeEl.className = "badge-pill";
         badgeEl.style.background = "rgba(239, 68, 68, 0.2)";
         badgeEl.style.color = "#fca5a5";
-        badgeEl.textContent = "SUHU PANAS";
-        hintEl.textContent = "Suhu ruangan ≥ 30°C (kategori panas)";
-      } else if (this.lastEnv.temp <= 28) {
+        badgeEl.textContent = "DHT22 ERROR";
+        hintEl.textContent = "ESP32 online, tetapi sensor DHT22 (GPIO 26) gagal terbaca. Cek kabel VCC/GND/DATA.";
+      } else if (this.lastEnv.temp === null) {
+        badgeEl.className = "badge-pill";
+        badgeEl.textContent = "MENUNGGU DATA";
+        hintEl.textContent = "ESP32 online • menunggu pembacaan sensor suhu pertama...";
+      } else if (this.lastEnv.temp >= this.lastEnv.fanOnTemp) {
+        badgeEl.className = "badge-pill";
+        badgeEl.style.background = "rgba(239, 68, 68, 0.2)";
+        badgeEl.style.color = "#fca5a5";
+        badgeEl.textContent = "LIVE • PANAS";
+        hintEl.textContent = `Real-time tiap 3 dtk • Kipas otomatis aktif (≥ ${onT}°C)`;
+      } else if (this.lastEnv.temp <= this.lastEnv.fanOffTemp) {
         badgeEl.className = "badge-pill badge-online";
-        badgeEl.textContent = "NORMAL";
-        hintEl.textContent = "Suhu ruangan ≤ 28°C (kategori sejuk/normal)";
+        badgeEl.textContent = "LIVE • NORMAL";
+        hintEl.textContent = `Real-time tiap 3 dtk • Kipas otomatis ON ≥ ${onT}°C, OFF ≤ ${offT}°C`;
       } else {
         badgeEl.className = "badge-pill";
         badgeEl.style.background = "rgba(245, 158, 11, 0.2)";
         badgeEl.style.color = "#fcd34d";
-        badgeEl.textContent = "HANGAT";
-        hintEl.textContent = "Suhu ruangan di antara 28–30°C";
+        badgeEl.textContent = "LIVE • HANGAT";
+        hintEl.textContent = `Real-time tiap 3 dtk • Zona penyangga kipas (${offT}–${onT}°C)`;
       }
     }
   }
@@ -291,11 +373,18 @@ export class DashboardUI {
       const espIpEl = document.getElementById("info-esp-ip");
       if (espIpEl) espIpEl.textContent = data.ip;
     }
-    if (typeof data.rssi === "number") {
+
+    const rssiVal = typeof data.rssi === "number" ? data.rssi : null;
+    const tempVal = this.parseNumericValue(data.temperature ?? data.temp ?? data.suhu);
+
+    if (rssiVal !== null) {
       const espRssiEl = document.getElementById("info-esp-rssi");
-      if (espRssiEl) espRssiEl.textContent = `${data.rssi} dBm`;
-      this.pushTelemetryPoint(data.rssi);
+      if (espRssiEl) espRssiEl.textContent = `${rssiVal} dBm`;
     }
+    if (rssiVal !== null || tempVal !== null) {
+      this.pushTelemetryPoint(rssiVal, tempVal, data.timestamp);
+    }
+
     if (typeof data.uptimeSec === "number") {
       const mins = Math.floor(data.uptimeSec / 60);
       const heapKb = data.freeHeap ? `${Math.round(data.freeHeap / 1024)} KB` : "-";
